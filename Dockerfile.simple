@@ -1,0 +1,31 @@
+FROM python:3.10-slim
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Set persistent cache INSIDE container
+ENV HF_HOME=/models
+ENV HUGGINGFACE_HUB_CACHE=/models
+ENV TRANSFORMERS_CACHE=/models
+ENV DATALAB_CACHE=/models
+ENV HF_HUB_OFFLINE=1
+
+# Install system deps
+RUN apt-get update && apt-get install -y \
+    git \
+    poppler-utils \
+    tesseract-ocr \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Marker
+RUN pip install --no-cache-dir marker-pdf torch torchvision torchaudio
+
+# Copy runtime script
+WORKDIR /app
+COPY minimal_test.py .
+
+# Create data mount
+VOLUME ["/data"]
+
+CMD ["python", "minimal_test.py"]

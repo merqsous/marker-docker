@@ -1,0 +1,30 @@
+FROM python:3.10-slim
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install system deps
+RUN apt-get update && apt-get install -y \
+    git \
+    poppler-utils \
+    tesseract-ocr \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install marker-pdf and dependencies
+RUN pip install --no-cache-dir marker-pdf torch torchvision torchaudio flask google-cloud-storage
+
+# Copy application code
+WORKDIR /app
+COPY app.py .
+COPY requirements.txt .
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8080/health || exit 1
+
+# Run the application
+CMD ["python", "app.py"]

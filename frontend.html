@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Marker PDF Processing Service</title>
+    <script src="https://js.stripe.com/v3/"></script>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .upload-area { border: 2px dashed #ccc; padding: 40px; text-align: center; margin: 20px 0; }
+        .price { color: #28a745; font-weight: bold; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .progress { margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <h1>Marker PDF Processing Service</h1>
+    <p>Convert your PDFs to text using advanced AI. <span class="price">$1 per 100 pages</span></p>
+    
+    <div class="upload-area" id="dropZone">
+        <p>Drop PDF files here or click to select</p>
+        <input type="file" id="fileInput" multiple accept=".pdf" style="display: none;">
+    </div>
+    
+    <div id="fileList"></div>
+    <div id="price"></div>
+    
+    <button id="processBtn" style="display: none;">Process & Pay</button>
+    <div id="progress" class="progress" style="display: none;"></div>
+    
+    <script>
+        // Initialize Stripe (replace with your publishable key)
+        const stripe = Stripe('your-publishable-key-here');
+        
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const fileList = document.getElementById('fileList');
+        const price = document.getElementById('price');
+        const processBtn = document.getElementById('processBtn');
+        const progress = document.getElementById('progress');
+        
+        let files = [];
+        
+        dropZone.addEventListener('click', () => fileInput.click());
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#007bff';
+        });
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.style.borderColor = '#ccc';
+        });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#ccc';
+            handleFiles(e.dataTransfer.files);
+        });
+        
+        fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        
+        function handleFiles(newFiles) {
+            files = [...files, ...Array.from(newFiles).filter(f => f.type === 'application/pdf')];
+            updateUI();
+        }
+        
+        function updateUI() {
+            fileList.innerHTML = files.map(f => `<div>📄 ${f.name}</div>`).join('');
+            
+            const estimatedPages = files.length * 10;
+            const cost = Math.ceil(estimatedPages / 100) * 1;
+            price.innerHTML = `<p><strong>Estimated cost: $${cost}</strong> (${estimatedPages} pages estimated)</p>`;
+            
+            processBtn.style.display = files.length > 0 ? 'block' : 'none';
+        }
+        
+        processBtn.addEventListener('click', async () => {
+            const formData = new FormData();
+            files.forEach(file => formData.append('files', file));
+            
+            try {
+                progress.style.display = 'block';
+                progress.innerHTML = '<p>Processing payment...</p>';
+                
+                // Create payment intent (you'd implement this endpoint)
+                const response = await fetch('/create-payment-intent', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({files: files.length})
+                });
+                
+                const {client_secret} = await response.json();
+                
+                progress.innerHTML = '<p>Complete payment...</p>';
+                const {error} = await stripe.confirmCardPayment(client_secret);
+                
+                if (error) {
+                    progress.innerHTML = `<p>Payment failed: ${error.message}</p>`;
+                    return;
+                }
+                
+                progress.innerHTML = '<p>Processing PDFs...</p>';
+                
+                // Process files
+                const processResponse = await fetch('/batch', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await processResponse.json();
+                
+                if (result.error) {
+                    progress.innerHTML = `<p>Error: ${result.error}</p>`;
+                } else {
+                    progress.innerHTML = `
+                        <h3>Processing Complete!</h3>
+                        <p>Processed ${result.files_processed} files</p>
+                        <p>Charge: $${result.amount / 100}</p>
+                        <a href="/download/${result.job_id}">Download Results</a>
+                    `;
+                }
+                
+            } catch (error) {
+                progress.innerHTML = `<p>Error: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>

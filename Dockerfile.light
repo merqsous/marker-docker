@@ -1,0 +1,24 @@
+FROM python:3.10-slim
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install system deps
+RUN apt-get update && apt-get install -y \
+    git \
+    poppler-utils \
+    tesseract-ocr \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install lighter PDF processing libraries
+RUN pip install --no-cache-dir pdfplumber pytesseract pillow
+
+# Copy runtime script
+WORKDIR /app
+COPY process_pdf_light.py .
+
+# Create data mount
+VOLUME ["/data"]
+
+CMD ["python", "process_pdf_light.py"]

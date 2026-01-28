@@ -1,0 +1,8 @@
+marker-pdf
+torch
+torchvision
+torchaudio
+flask
+google-cloud-storage
+stripe
+gunicorn

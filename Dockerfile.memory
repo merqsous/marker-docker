@@ -1,0 +1,32 @@
+FROM python:3.10-slim
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Set memory-efficient environment variables
+ENV OMP_NUM_THREADS=1
+ENV OPENBLAS_NUM_THREADS=1
+ENV MKL_NUM_THREADS=1
+ENV NUMEXPR_NUM_THREADS=1
+ENV TOKENIZERS_PARALLELISM=false
+ENV PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:256
+
+# Install system deps
+RUN apt-get update && apt-get install -y \
+    git \
+    poppler-utils \
+    tesseract-ocr \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Marker
+RUN pip install --no-cache-dir marker-pdf torch torchvision torchaudio
+
+# Copy runtime script
+WORKDIR /app
+COPY run_marker.py .
+
+# Create data mount
+VOLUME ["/data"]
+
+CMD ["python", "run_marker.py"]
